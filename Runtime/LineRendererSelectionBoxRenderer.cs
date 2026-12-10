@@ -14,7 +14,6 @@ namespace MUD.Modules.SelectionBox.Render.LineRendererBackend
         [SerializeField] private float worldY = 0f;
         [SerializeField] private float screenDistance = 10f;
         [SerializeField] private LineRenderer line;
-        [SerializeField] private UnityEngine.Shader lineShader; // defaults to Sprites/Default
 
         private const SelectionBoxFeature Features =
             SelectionBoxFeature.Screen | SelectionBoxFeature.WorldXZ |
@@ -22,23 +21,21 @@ namespace MUD.Modules.SelectionBox.Render.LineRendererBackend
             SelectionBoxFeature.AnimatedDash | SelectionBoxFeature.ScreenPixelStroke |
             SelectionBoxFeature.WorldUnitStroke | SelectionBoxFeature.Layering;
 
+        private static readonly Texture2D SolidTex = PatternTexture(Color.white, Color.white);
+        private static readonly Texture2D DashTex = PatternTexture(Color.white, Color.white, Color.clear, Color.clear);
+        private static readonly Texture2D DotTex = PatternTexture(Color.white, Color.clear, Color.clear, Color.clear);
+
         private SelectionBoxSnapshot _snapshot;
         private bool _visible;
-        private Texture2D _dashTex;
-        private Texture2D _dotTex;
-        private Texture2D _solidTex;
         private float _animOffset;
-        private Material _material;
 
-        public bool IsSupported => line != null;
+        public bool IsSupported => true;
         public bool IsVisible => _visible;
         public bool Supports(SelectionBoxFeature feature) => (Features & feature) == feature;
 
-        private void Awake() { EnsureLine(); ApplyVisibility(); }
-
         private void Update()
         {
-            if (!_visible || line == null) return;
+            if (!_visible) return;
             var style = _snapshot.Style;
             if (style.LineMode == SelectionBoxLineMode.Solid || !style.DashAnimated) return;
             float dt = style.DashTimeSource == DashTimeSource.UnscaledDeltaTime ? Time.unscaledDeltaTime
@@ -57,7 +54,8 @@ namespace MUD.Modules.SelectionBox.Render.LineRendererBackend
         public void SetLayering(SelectionBoxLayering layering)
         {
             _snapshot.Layering = layering;
-            if (line != null) { line.sortingLayerID = layering.Outline.SortingLayerId; line.sortingOrder = layering.Outline.SortingOrder; }
+            line.sortingLayerID = layering.Outline.SortingLayerId;
+            line.sortingOrder = layering.Outline.SortingOrder;
         }
 
         public void SetStyle(SelectionBoxStyle style) { _snapshot.Style = style; ApplyVisuals(); }
@@ -76,7 +74,6 @@ namespace MUD.Modules.SelectionBox.Render.LineRendererBackend
         {
             _snapshot = snapshot;
             _visible = snapshot.IsVisible;
-            EnsureLine();
             SetLayering(snapshot.Layering);
             ApplyVisibility();
             if (!_visible) return;
@@ -84,62 +81,21 @@ namespace MUD.Modules.SelectionBox.Render.LineRendererBackend
             ApplyVisuals();
         }
 
-        public void Dispose()
+        public void Dispose() { if (this != null) Destroy(gameObject); }
+
+        private static Texture2D PatternTexture(params Color[] pixels)
         {
-            if (_dashTex != null) Destroy(_dashTex);
-            if (_dotTex != null) Destroy(_dotTex);
-            if (_solidTex != null) Destroy(_solidTex);
-            if (_material != null) Destroy(_material);
-            if (this != null) Destroy(gameObject);
+            var tex = new Texture2D(pixels.Length, 1, TextureFormat.RGBA32, false)
+            { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Point, hideFlags = HideFlags.HideAndDontSave };
+            tex.SetPixels(pixels); tex.Apply();
+            return tex;
         }
 
-        private void EnsureLine()
-        {
-            if (line != null) return;
-            var go = new GameObject("Outline");
-            go.transform.SetParent(transform, false);
-            line = go.AddComponent<LineRenderer>();
-            line.useWorldSpace = true;
-            line.loop = true;
-            line.positionCount = 4;
-            line.alignment = LineAlignment.View;
-            line.textureMode = LineTextureMode.Tile;
-            line.numCornerVertices = 2;
-            line.numCapVertices = 0;
-            line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            line.receiveShadows = false;
-            line.generateLightingData = false;
-            var shader = lineShader != null ? lineShader : UnityEngine.Shader.Find("Sprites/Default");
-            _material = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
-            line.sharedMaterial = _material;
-            EnsureTextures();
-        }
-
-        private void EnsureTextures()
-        {
-            if (_solidTex == null)
-            {
-                _solidTex = new Texture2D(2, 1, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Point, hideFlags = HideFlags.HideAndDontSave };
-                _solidTex.SetPixels(new[] { Color.white, Color.white }); _solidTex.Apply();
-            }
-            if (_dashTex == null)
-            {
-                _dashTex = new Texture2D(4, 1, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Point, hideFlags = HideFlags.HideAndDontSave };
-                _dashTex.SetPixels(new[] { Color.white, Color.white, Color.clear, Color.clear }); _dashTex.Apply();
-            }
-            if (_dotTex == null)
-            {
-                _dotTex = new Texture2D(4, 1, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Point, hideFlags = HideFlags.HideAndDontSave };
-                _dotTex.SetPixels(new[] { Color.white, Color.clear, Color.clear, Color.clear }); _dotTex.Apply();
-            }
-        }
-
-        private void ApplyVisibility() { if (line != null) line.enabled = _visible; }
+        private void ApplyVisibility() => line.enabled = _visible;
 
         private void ApplyRect()
         {
             var cam = targetCamera;
-            if (cam == null || line == null) return;
             var rect = _snapshot.Rect.Rect;
 
             if (_snapshot.Rect.Space == SelectionBoxSpace.WorldXZ)
@@ -170,8 +126,6 @@ namespace MUD.Modules.SelectionBox.Render.LineRendererBackend
 
         private void ApplyVisuals()
         {
-            if (line == null) return;
-            EnsureTextures();
             var style = _snapshot.Style;
             float opacity = SelectionBoxRenderMath.ResolveOpacity(style);
             var c = SelectionBoxRenderMath.WithOpacity(style.StrokeColor, opacity);
@@ -193,15 +147,15 @@ namespace MUD.Modules.SelectionBox.Render.LineRendererBackend
             if (style.StrokeSpace == StrokeSpace.ScreenPixels && ppu > SelectionBoxRenderMath.MinSize) width /= ppu;
             line.startWidth = width; line.endWidth = width;
 
-            var mat = _material != null ? _material : line.material;
+            var mat = line.sharedMaterial;
 
             if (!style.StrokeEnabled || style.LineMode == SelectionBoxLineMode.Solid)
             {
-                mat.mainTexture = _solidTex; mat.mainTextureScale = Vector2.one; mat.mainTextureOffset = Vector2.zero;
+                mat.mainTexture = SolidTex; mat.mainTextureScale = Vector2.one; mat.mainTextureOffset = Vector2.zero;
                 return;
             }
 
-            var tex = style.LineMode == SelectionBoxLineMode.Dotted ? _dotTex : _dashTex;
+            var tex = style.LineMode == SelectionBoxLineMode.Dotted ? DotTex : DashTex;
             mat.mainTexture = tex;
 
             float dash = Mathf.Max(0.001f, style.DashLength);
