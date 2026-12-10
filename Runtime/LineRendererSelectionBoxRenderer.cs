@@ -28,14 +28,11 @@ namespace MUD.Modules.SelectionBox.Render.LineRendererBackend
         private Texture2D _dotTex;
         private Texture2D _solidTex;
         private float _animOffset;
-        private Camera _cachedMainCamera;
         private Material _material;
 
         public bool IsSupported => line != null;
         public bool IsVisible => _visible;
         public bool Supports(SelectionBoxFeature feature) => (Features & feature) == feature;
-
-        private Camera Cam => targetCamera != null ? targetCamera : (_cachedMainCamera != null ? _cachedMainCamera : (_cachedMainCamera = Camera.main));
 
         private void Awake() { EnsureLine(); ApplyVisibility(); }
 
@@ -50,11 +47,11 @@ namespace MUD.Modules.SelectionBox.Render.LineRendererBackend
             ApplyVisuals();
         }
 
-        public void ConfigureWorld(Camera worldCamera, float worldY = 0f) { targetCamera = worldCamera; _cachedMainCamera = null; this.worldY = worldY; }
+        public void ConfigureWorld(Camera worldCamera, float worldY = 0f) { targetCamera = worldCamera; this.worldY = worldY; }
         public void ConfigureScreenOverlay(Canvas canvas)
         {
             if (canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay && canvas.worldCamera != null)
-            { targetCamera = canvas.worldCamera; _cachedMainCamera = null; }
+            { targetCamera = canvas.worldCamera; }
         }
 
         public void SetLayering(SelectionBoxLayering layering)
@@ -141,7 +138,7 @@ namespace MUD.Modules.SelectionBox.Render.LineRendererBackend
 
         private void ApplyRect()
         {
-            var cam = Cam;
+            var cam = targetCamera;
             if (cam == null || line == null) return;
             var rect = _snapshot.Rect.Rect;
 
@@ -180,7 +177,7 @@ namespace MUD.Modules.SelectionBox.Render.LineRendererBackend
             var c = SelectionBoxRenderMath.WithOpacity(style.StrokeColor, opacity);
             line.startColor = c; line.endColor = c;
 
-            var cam = Cam;
+            var cam = targetCamera;
             float ppu = 1f;
             if (cam != null)
             {
@@ -221,3 +218,4 @@ namespace MUD.Modules.SelectionBox.Render.LineRendererBackend
         }
     }
 }
+
