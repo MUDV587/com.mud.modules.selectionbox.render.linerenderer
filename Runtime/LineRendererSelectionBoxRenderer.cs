@@ -14,16 +14,15 @@ namespace MUD.Modules.SelectionBox.Render.LineRendererBackend
         [SerializeField] private float worldY = 0f;
         [SerializeField] private float screenDistance = 10f;
         [SerializeField] private LineRenderer line;
+        [SerializeField] private Texture2D solidTexture;
+        [SerializeField] private Texture2D dashTexture;
+        [SerializeField] private Texture2D dotTexture;
 
         private const SelectionBoxFeature Features =
             SelectionBoxFeature.Screen | SelectionBoxFeature.WorldXZ |
             SelectionBoxFeature.Stroke | SelectionBoxFeature.DashedStroke |
             SelectionBoxFeature.AnimatedDash | SelectionBoxFeature.ScreenPixelStroke |
             SelectionBoxFeature.WorldUnitStroke | SelectionBoxFeature.Layering;
-
-        private static readonly Texture2D SolidTex = PatternTexture(Color.white, Color.white);
-        private static readonly Texture2D DashTex = PatternTexture(Color.white, Color.white, Color.clear, Color.clear);
-        private static readonly Texture2D DotTex = PatternTexture(Color.white, Color.clear, Color.clear, Color.clear);
 
         private SelectionBoxSnapshot _snapshot;
         private bool _visible;
@@ -82,14 +81,6 @@ namespace MUD.Modules.SelectionBox.Render.LineRendererBackend
         }
 
         public void Dispose() { if (this != null) Destroy(gameObject); }
-
-        private static Texture2D PatternTexture(params Color[] pixels)
-        {
-            var tex = new Texture2D(pixels.Length, 1, TextureFormat.RGBA32, false)
-            { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Point, hideFlags = HideFlags.HideAndDontSave };
-            tex.SetPixels(pixels); tex.Apply();
-            return tex;
-        }
 
         private void ApplyVisibility() => line.enabled = _visible;
 
@@ -151,11 +142,11 @@ namespace MUD.Modules.SelectionBox.Render.LineRendererBackend
 
             if (!style.StrokeEnabled || style.LineMode == SelectionBoxLineMode.Solid)
             {
-                mat.mainTexture = SolidTex; mat.mainTextureScale = Vector2.one; mat.mainTextureOffset = Vector2.zero;
+                mat.mainTexture = solidTexture; mat.mainTextureScale = Vector2.one; mat.mainTextureOffset = Vector2.zero;
                 return;
             }
 
-            var tex = style.LineMode == SelectionBoxLineMode.Dotted ? DotTex : DashTex;
+            var tex = style.LineMode == SelectionBoxLineMode.Dotted ? dotTexture : dashTexture;
             mat.mainTexture = tex;
 
             float dash = Mathf.Max(0.001f, style.DashLength);
@@ -172,4 +163,6 @@ namespace MUD.Modules.SelectionBox.Render.LineRendererBackend
         }
     }
 }
+
+
 
